@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QR-код из ссылки</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --text:#1b1f24; --muted:#6b7280; --accent:#2563eb; --line:#d6d9de; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0d1117; --card:#161b22; --text:#e6edf3; --muted:#8d96a0; --accent:#4493f8; --line:#30363d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px;
+         background:var(--bg); color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { width:100%; max-width:460px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:24px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  p.sub { margin:0 0 20px; color:var(--muted); font-size:14px; }
+  label { display:block; font-size:14px; margin-bottom:6px; }
+  input { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px;
+          background:var(--bg); color:var(--text); font:inherit; }
+  input:focus { outline:2px solid var(--accent); outline-offset:1px; }
+  .row { display:flex; gap:10px; margin-top:12px; flex-wrap:wrap; }
+  button { padding:10px 16px; border:0; border-radius:8px; background:var(--accent); color:#fff;
+           font:inherit; font-weight:600; cursor:pointer; }
+  button.secondary { background:transparent; color:var(--text); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:default; }
+  #error { color:#dc2626; font-size:14px; min-height:20px; margin:8px 0 0; }
+  #result { display:flex; flex-direction:column; align-items:center; margin-top:16px; }
+  #qr { background:#fff; padding:12px; border-radius:10px; }
+  #qr img, #qr canvas { display:block; }
+  #hint { font-size:13px; color:var(--muted); margin-top:12px; word-break:break-all; text-align:center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>QR-код из ссылки</h1>
+  <p class="sub">Вставь ссылку, получи QR-код. Всё считается у тебя в браузере, данные никуда не отправляются.</p>
+
+  <label for="text">Ссылка или текст</label>
+  <input id="text" type="text" placeholder="https://example.com" autocomplete="off" maxlength="300">
+  <div id="error" role="alert"></div>
+
+  <div class="row">
+    <button id="make">Сделать QR</button>
+    <button id="download" class="secondary" disabled>Скачать PNG</button>
+  </div>
+
+  <div id="result" hidden>
+    <div id="qr"></div>
+    <div id="hint"></div>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  const MAX_LEN = 300;
+  const input = document.getElementById("text");
+  const errorBox = document.getElementById("error");
+  const result = document.getElementById("result");
+  const qrBox = document.getElementById("qr");
+  const hint = document.getElementById("hint");
+  const downloadBtn = document.getElementById("download");
+
+  /** Проверяет введённое. Возвращает текст или сообщение об ошибке. */
+  function validate(raw) {
+    const text = raw.trim();
+    if (!text) return { error: "Вставь ссылку или текст." };
+    if (text.length > MAX_LEN) return { error: `Слишком длинно, максимум ${MAX_LEN} символов.` };
+    return { text };
+  }
+
+  function show(text) {
+    qrBox.innerHTML = "";
+    if (typeof QRCode === "undefined") {
+      errorBox.textContent = "Не загрузилась библиотека QR. Проверь интернет и обнови страницу.";
+      return;
+    }
+    new QRCode(qrBox, { text, width: 256, height: 256, correctLevel: QRCode.CorrectLevel.M });
+    hint.textContent = text;
+    result.hidden = false;
+    downloadBtn.disabled = false;
+  }
+
+  function make() {
+    const { text, error } = validate(input.value);
+    if (error) {
+      errorBox.textContent = error;
+      result.hidden = true;
+      downloadBtn.disabled = true;
+      return;
+    }
+    errorBox.textContent = "";
+    show(text);
+  }
+
+  /** Скачивает PNG: библиотека рисует картинку в img или canvas внутри блока. */
+  function download() {
+    const img = qrBox.querySelector("img");
+    const canvas = qrBox.querySelector("canvas");
+    const link = document.createElement("a");
+    link.download = "qr.png";
+    if (canvas) {
+      link.href = canvas.toDataURL("image/png");
+    } else if (img && img.src) {
+      link.href = img.src;
+    } else {
+      errorBox.textContent = "Сначала сделай QR-код.";
+      return;
+    }
+    link.click();
+  }
+
+  document.getElementById("make").addEventListener("click", make);
+  downloadBtn.addEventListener("click", download);
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") make(); });
+})();
+</script>
+</body>
+</html>
